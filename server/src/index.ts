@@ -1,13 +1,20 @@
 import "dotenv/config";
 import express from "express";
+import cors from "cors";
+import bodyParser from "body-parser";
 
 const app = express();
-const PORT = Number(process.env.PORT) || 8080;
+const PORT = process.env.PORT;
 
-app.use(express.json());
+app.use(cors());
+app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: true }));
 
-app.get("/", (_req, res) => {
-  res.json({ status: "ok" });
+app.get("/health", (_req, res) => {
+  res.status(200).json({
+    status: "ok",
+    message: "Server is healthy",
+  });
 });
 
 app.listen(PORT, () => {
