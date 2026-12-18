@@ -1,0 +1,18 @@
+{
+  "name": "rag-notebook",
+  "version": "1.0.0",
+  "description": "rag project",
+  "homepage": "https://github.com/rajnishsingh1997/notebooklm#readme",
+  "bugs": {
+    "url": "https://github.com/rajnishsingh1997/notebooklm/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rajnishsingh1997/notebooklm.git"
+  },
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
