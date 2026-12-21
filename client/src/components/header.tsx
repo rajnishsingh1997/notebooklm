@@ -1,7 +1,12 @@
 import { ThemeToggle } from '@/components/theme-toggle'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { authClient, signInWithGoogle } from '@/lib/auth-client'
 
 export function Header() {
+  const { data: session, isPending } = authClient.useSession()
+  const user = session?.user
+
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
       <div className="flex h-14 items-center justify-between px-4">
@@ -14,10 +19,31 @@ export function Header() {
 
         <div className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
-          <Button variant="ghost" className="px-1.5 sm:px-2.5">
-            Log in
-          </Button>
-          <Button>Sign up</Button>
+          {isPending ? null : user ? (
+            <>
+              <Avatar size="sm">
+                {user.image ? (
+                  <AvatarImage src={user.image} alt="" />
+                ) : null}
+                <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+              </Avatar>
+              <span className="hidden text-sm sm:inline">{user.name}</span>
+              <Button variant="ghost" onClick={() => authClient.signOut()}>
+                Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                className="px-1.5 sm:px-2.5"
+                onClick={signInWithGoogle}
+              >
+                Log in
+              </Button>
+              <Button onClick={signInWithGoogle}>Sign up</Button>
+            </>
+          )}
         </div>
       </div>
     </header>
