@@ -4,11 +4,12 @@ import cors from "cors";
 import bodyParser from "body-parser";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
+import { errorHandler } from "./middleware/error-handler.middleware.js";
+import { workspaceRoutes } from "./route/workspace.routes.js";
 
 const app = express();
 const PORT = process.env.PORT;
 
-// credentials: true lets the browser send the login cookie from the client's origin.
 app.use(
   cors({
     origin: process.env.CLIENT_URL,
@@ -28,6 +29,11 @@ app.get("/health", (_req, res) => {
     message: "Server is healthy",
   });
 });
+
+app.use("/api/workspaces", workspaceRoutes);
+
+// Must come after all routes so it receives their errors.
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
