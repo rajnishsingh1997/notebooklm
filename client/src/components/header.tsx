@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -10,12 +11,12 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
       <div className="flex h-14 items-center justify-between px-4">
-        <a
-          href="/"
+        <Link
+          to="/"
           className="font-heading text-base font-semibold tracking-tight sm:text-lg"
         >
           Sourcebook
-        </a>
+        </Link>
 
         <div className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
