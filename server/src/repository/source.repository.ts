@@ -30,6 +30,7 @@ export type SourceRecord = Prisma.SourceGetPayload<{
  */
 export const sourceListSelect = {
     id: true,
+    workspaceId: true,
     type: true,
     title: true,
     url: true,
@@ -40,6 +41,7 @@ export const sourceListSelect = {
 
 export type SourceListRecord = {
     id: string;
+    workspaceId: string;
     type: SourceType;
     title: string;
     url: string | null;
