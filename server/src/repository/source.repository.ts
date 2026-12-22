@@ -1,0 +1,105 @@
+import { prisma } from "../lib/db.js";
+import type {
+    Prisma,
+    SourceStatus,
+    SourceType,
+} from "../generated/prisma/client.js";
+import type { ListSourcesQuery } from "../validator/source.validator.js";
+
+/** Full source fields, used when loading a single source. */
+export const sourceSelect = {
+    id: true,
+    workspaceId: true,
+    type: true,
+    title: true,
+    content: true,
+    url: true,
+    status: true,
+    metadata: true,
+    createdAt: true,
+    updatedAt: true,
+} as const;
+
+export type SourceRecord = Prisma.SourceGetPayload<{
+    select: typeof sourceSelect;
+}>;
+
+/**
+ * Fields returned when listing sources. `content` is left out on purpose:
+ * it can be very large and the list view does not need it.
+ */
+export const sourceListSelect = {
+    id: true,
+    type: true,
+    title: true,
+    url: true,
+    status: true,
+    createdAt: true,
+    updatedAt: true,
+} as const;
+
+export type SourceListRecord = {
+    id: string;
+    type: SourceType;
+    title: string;
+    url: string | null;
+    status: SourceStatus;
+    createdAt: Date;
+    updatedAt: Date;
+};
+
+export function findSourcesByWorkspaceId(
+    workspaceId: string,
+    filters: ListSourcesQuery,
+) {
+    return prisma.source.findMany({
+        where: {
+            workspaceId,
+            ...(filters.type && { type: filters.type }),
+            ...(filters.status && { status: filters.status }),
+            ...(filters.q && {
+                title: { contains: filters.q, mode: "insensitive" as const },
+            }),
+        },
+        select: sourceListSelect,
+        orderBy: { createdAt: "desc" },
+    });
+}
+
+export function findSourceByIdAndWorkspaceId(
+    sourceId: string,
+    workspaceId: string,
+) {
+    return prisma.source.findFirst({
+        where: { id: sourceId, workspaceId },
+        select: sourceSelect,
+    });
+}
+
+/** Returns the ids from `sourceIds` that exist in this workspace. */
+export function findSourceIdsInWorkspace(
+    workspaceId: string,
+    sourceIds: string[],
+) {
+    return prisma.source.findMany({
+        where: { workspaceId, id: { in: sourceIds } },
+        select: { id: true },
+    });
+}
+
+/**
+ * Deletes several sources in one statement, so either all rows go or none do.
+ * Their `SourceChunk` rows go with them (`onDelete: Cascade`).
+ */
+export function deleteSourcesByIds(workspaceId: string, sourceIds: string[]) {
+    return prisma.source.deleteMany({
+        where: { workspaceId, id: { in: sourceIds } },
+    });
+}
+
+/** Deletes a source row; its `SourceChunk` rows go with it (`onDelete: Cascade`). */
+export async function deleteSourceRecord(sourceId: string) {
+    await prisma.source.delete({
+        where: { id: sourceId },
+    });
+}

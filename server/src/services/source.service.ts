@@ -1,0 +1,118 @@
+import {
+    deleteSourceRecord,
+    deleteSourcesByIds,
+    findSourceByIdAndWorkspaceId,
+    findSourceIdsInWorkspace,
+    findSourcesByWorkspaceId,
+    type SourceListRecord,
+    type SourceRecord,
+} from "../repository/source.repository.js";
+import { NotFoundError } from "../types/app-error.js";
+import type {
+    CreateSourceInput,
+    ListSourcesQuery,
+} from "../validator/source.validator.js";
+import { getWorkspaceByIdForUser } from "./workspace.service.js";
+
+/**
+ * Lists a workspace's sources, newest first, after verifying the user owns it.
+ *
+ * @param workspaceId - Workspace whose sources to list
+ * @param userId - Authenticated user's id
+ * @param filters - Optional title search (`q`), `type` and `status` filters
+ * @returns The matching source records, without their content
+ * @throws {NotFoundError} When the workspace is not found for this user
+ */
+export async function listSourcesForWorkspace(
+    workspaceId: string,
+    userId: string,
+    filters: ListSourcesQuery = {},
+): Promise<SourceListRecord[]> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+    return findSourcesByWorkspaceId(workspaceId, filters);
+}
+
+export async function createTextOrMarkdownSource(
+    workspaceId: string,
+    userId: string,
+    input: CreateSourceInput,
+) {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+}
+
+/**
+ * Loads a single source after verifying workspace ownership.
+ *
+ * @param workspaceId - Workspace the source belongs to
+ * @param sourceId - Source to fetch
+ * @param userId - Authenticated user's id
+ * @returns Source record, including its content
+ * @throws {NotFoundError} When the workspace or source is not found for this user
+ */
+export async function getSourceForWorkspace(
+    workspaceId: string,
+    sourceId: string,
+    userId: string,
+): Promise<SourceRecord> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const source = await findSourceByIdAndWorkspaceId(sourceId, workspaceId);
+
+    if (!source) {
+        throw new NotFoundError("Source not found");
+    }
+
+    return source;
+}
+
+/**
+ * Deletes a source and its Postgres chunks after verifying ownership.
+ *
+ * @param workspaceId - Workspace the source belongs to
+ * @param sourceId - Source to delete
+ * @param userId - Authenticated user's id
+ * @returns Resolves when the source row is deleted
+ * @throws {NotFoundError} When the workspace or source is not found for this user
+ */
+export async function deleteSourceForWorkspace(
+    workspaceId: string,
+    sourceId: string,
+    userId: string,
+) {
+    await getSourceForWorkspace(workspaceId, sourceId, userId);
+    // TODO: remove the source's vectors from the index once source processing exists.
+    await deleteSourceRecord(sourceId);
+}
+
+/**
+ * Deletes several sources all-or-nothing.
+ *
+ * Every id is checked first; if any is missing from this workspace, nothing is
+ * deleted. The delete itself is a single statement, so it cannot stop halfway.
+ *
+ * @param workspaceId - Workspace containing the sources
+ * @param userId - Authenticated user's id
+ * @param sourceIds - Source ids to delete (duplicates are ignored)
+ * @returns Resolves when all sources are deleted
+ * @throws {NotFoundError} When the workspace, or any of the sources, is not found for this user
+ */
+export async function bulkDeleteSourcesForWorkspace(
+    workspaceId: string,
+    userId: string,
+    sourceIds: string[],
+) {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const uniqueIds = [...new Set(sourceIds)];
+    const found = await findSourceIdsInWorkspace(workspaceId, uniqueIds);
+
+    if (found.length !== uniqueIds.length) {
+        const foundIds = new Set(found.map((source) => source.id));
+        const missing = uniqueIds.filter((id) => !foundIds.has(id));
+        throw new NotFoundError(`Sources not found: ${missing.join(", ")}`);
+    }
+
+    // TODO: remove each source's vectors from the index once source processing
+    // exists. Do it before deleting the rows, so a failure leaves them retryable.
+    await deleteSourcesByIds(workspaceId, uniqueIds);
+}
