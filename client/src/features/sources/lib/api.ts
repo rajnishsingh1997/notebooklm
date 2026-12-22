@@ -1,13 +1,13 @@
 /**
- * MOCK: these functions use the placeholder data in src/mocks/data.ts instead
- * of the server. Keep the signatures when replacing them with real requests,
+ * MOCK: sources are not connected to the server yet. These functions use the
+ * in-memory store in src/mocks/data.ts instead. Keep the signatures when replacing them with real requests,
  * so the hooks and components do not need to change.
  *
  * New and reprocessed sources move PENDING -> PROCESSING -> READY on a timer,
  * so the status badges and polling in the UI can be seen working.
  */
 import { ApiError } from '@/lib/api-error'
-import { mockSources, mockWorkspaces } from '@/mocks/data'
+import { mockSources } from '@/mocks/data'
 import type {
   CreateSourceInput,
   ImportWebsiteInput,
@@ -23,12 +23,6 @@ const READY_AFTER_MS = 5_000
 
 function delay(ms = MOCK_DELAY_MS) {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function assertWorkspace(workspaceId: string) {
-  if (!mockWorkspaces.some((workspace) => workspace.id === workspaceId)) {
-    throw new ApiError(404, 'Workspace not found')
-  }
 }
 
 function findIndexOrThrow(workspaceId: string, sourceId: string) {
@@ -133,7 +127,6 @@ export async function listSources(
   filters?: SourceFilters,
 ): Promise<Source[]> {
   await delay()
-  assertWorkspace(workspaceId)
 
   const query = filters?.q?.trim().toLowerCase()
 
@@ -154,7 +147,6 @@ export async function getSource(
   sourceId: string,
 ): Promise<Source> {
   await delay()
-  assertWorkspace(workspaceId)
   return structuredClone(mockSources[findIndexOrThrow(workspaceId, sourceId)])
 }
 
@@ -163,7 +155,6 @@ export async function createSource(
   input: CreateSourceInput,
 ): Promise<Source> {
   await delay()
-  assertWorkspace(workspaceId)
 
   return addSource(workspaceId, {
     type: input.type,
@@ -179,7 +170,6 @@ export async function importWebsiteSource(
   input: ImportWebsiteInput,
 ): Promise<Source> {
   await delay(800)
-  assertWorkspace(workspaceId)
 
   const url = parseHttpUrl(input.url)
 
@@ -197,7 +187,6 @@ export async function importYoutubeSource(
   input: ImportYoutubeInput,
 ): Promise<Source> {
   await delay(800)
-  assertWorkspace(workspaceId)
 
   requireText(input.url, 'YouTube URL is required')
   const videoId = parseYoutubeVideoId(input.url)
@@ -221,7 +210,6 @@ export async function uploadPdfSource(
   title?: string,
 ): Promise<Source> {
   await delay(800)
-  assertWorkspace(workspaceId)
 
   if (file.type !== 'application/pdf') {
     throw new ApiError(400, 'Only PDF files can be uploaded')
@@ -246,7 +234,6 @@ export async function deleteSource(
   sourceId: string,
 ): Promise<void> {
   await delay()
-  assertWorkspace(workspaceId)
   mockSources.splice(findIndexOrThrow(workspaceId, sourceId), 1)
 }
 
@@ -256,7 +243,6 @@ export async function bulkDeleteSources(
   sourceIds: string[],
 ): Promise<void> {
   await delay()
-  assertWorkspace(workspaceId)
 
   const uniqueIds = [...new Set(sourceIds)]
   const missing = uniqueIds.filter(
@@ -292,7 +278,6 @@ export async function reprocessSources(
   sourceIds?: string[],
 ): Promise<{ reprocessed: number }> {
   await delay()
-  assertWorkspace(workspaceId)
 
   const targets = mockSources.filter(
     (source) =>
@@ -310,7 +295,6 @@ export async function reprocessSource(
   sourceId: string,
 ): Promise<{ reprocessed: boolean }> {
   await delay()
-  assertWorkspace(workspaceId)
   restartProcessing(mockSources[findIndexOrThrow(workspaceId, sourceId)])
   return { reprocessed: true }
 }
@@ -320,7 +304,6 @@ export async function importWebSearchSource(
   input: { title: string; content: string; url: string },
 ): Promise<Source> {
   await delay()
-  assertWorkspace(workspaceId)
 
   const url = parseHttpUrl(input.url)
 

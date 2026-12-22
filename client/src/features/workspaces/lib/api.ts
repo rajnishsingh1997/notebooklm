@@ -1,99 +1,34 @@
-/**
- * MOCK: these functions use the placeholder data in src/mocks/data.ts instead
- * of the server. Keep the signatures when replacing them with real requests,
- * so the hooks and components do not need to change.
- */
-import { ApiError } from '@/lib/api-error'
-import { mockSources, mockWorkspaces } from '@/mocks/data'
-import { DEFAULT_WORKSPACE_MODEL } from './constants'
+import { apiFetch } from '@/lib/api'
 import type {
   CreateWorkspaceInput,
   UpdateWorkspaceInput,
   Workspace,
 } from './types'
 
-const MOCK_DELAY_MS = 300
-
-function delay(ms = MOCK_DELAY_MS) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+export function listWorkspaces() {
+  return apiFetch<Workspace[]>('/api/workspaces')
 }
 
-function findIndexOrThrow(id: string) {
-  const index = mockWorkspaces.findIndex((workspace) => workspace.id === id)
-
-  if (index === -1) {
-    throw new ApiError(404, 'Workspace not found')
-  }
-
-  return index
+export function getWorkspace(id: string) {
+  return apiFetch<Workspace>(`/api/workspaces/${id}`)
 }
 
-export async function listWorkspaces(): Promise<Workspace[]> {
-  await delay()
-  return [...mockWorkspaces]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map((workspace) => ({ ...workspace }))
+export function createWorkspace(input: CreateWorkspaceInput) {
+  return apiFetch<Workspace>('/api/workspaces', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
 }
 
-export async function getWorkspace(id: string): Promise<Workspace> {
-  await delay()
-  return { ...mockWorkspaces[findIndexOrThrow(id)] }
+export function updateWorkspace(id: string, input: UpdateWorkspaceInput) {
+  return apiFetch<Workspace>(`/api/workspaces/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
 }
 
-export async function createWorkspace(
-  input: CreateWorkspaceInput,
-): Promise<Workspace> {
-  await delay()
-
-  const now = new Date().toISOString()
-  const workspace: Workspace = {
-    id: `ws_${crypto.randomUUID()}`,
-    title: input.title,
-    description: input.description ?? null,
-    icon: input.icon ?? null,
-    defaultModel: input.defaultModel ?? DEFAULT_WORKSPACE_MODEL,
-    createdAt: now,
-    updatedAt: now,
-  }
-
-  mockWorkspaces.push(workspace)
-  return { ...workspace }
-}
-
-export async function updateWorkspace(
-  id: string,
-  input: UpdateWorkspaceInput,
-): Promise<Workspace> {
-  await delay()
-
-  const index = findIndexOrThrow(id)
-  const current = mockWorkspaces[index]
-  const updated: Workspace = {
-    ...current,
-    ...(input.title !== undefined && { title: input.title }),
-    ...(input.description !== undefined && {
-      description: input.description,
-    }),
-    ...(input.icon !== undefined && { icon: input.icon }),
-    ...(input.defaultModel !== undefined && {
-      defaultModel: input.defaultModel,
-    }),
-    updatedAt: new Date().toISOString(),
-  }
-
-  mockWorkspaces[index] = updated
-  return { ...updated }
-}
-
-export async function deleteWorkspace(id: string): Promise<void> {
-  await delay()
-
-  mockWorkspaces.splice(findIndexOrThrow(id), 1)
-
-  // The database cascades workspace deletes to its sources; do the same here.
-  for (let index = mockSources.length - 1; index >= 0; index -= 1) {
-    if (mockSources[index].workspaceId === id) {
-      mockSources.splice(index, 1)
-    }
-  }
+export function deleteWorkspace(id: string) {
+  return apiFetch<void>(`/api/workspaces/${id}`, {
+    method: 'DELETE',
+  })
 }

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -5,8 +6,15 @@ import { Button } from '@/components/ui/button'
 import { authClient, signInWithGoogle } from '@/lib/auth-client'
 
 export function Header() {
+  const queryClient = useQueryClient()
   const { data: session, isPending } = authClient.useSession()
   const user = session?.user
+
+  async function signOut() {
+    await authClient.signOut()
+    // Drop the signed-out user's cached workspaces and sources.
+    queryClient.clear()
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
@@ -29,7 +37,7 @@ export function Header() {
                 <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
               </Avatar>
               <span className="hidden text-sm sm:inline">{user.name}</span>
-              <Button variant="ghost" onClick={() => authClient.signOut()}>
+              <Button variant="ghost" onClick={() => void signOut()}>
                 Log out
               </Button>
             </>
