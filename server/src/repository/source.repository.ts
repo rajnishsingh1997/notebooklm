@@ -24,6 +24,16 @@ export type SourceRecord = Prisma.SourceGetPayload<{
     select: typeof sourceSelect;
 }>;
 
+export type CreateSourceData = {
+    workspaceId: string;
+    type: SourceRecord["type"];
+    title: string;
+    content?: string | null;
+    url?: string | null;
+    status?: SourceRecord["status"];
+    metadata?: Prisma.InputJsonValue;
+};
+
 /**
  * Fields returned when listing sources. `content` is left out on purpose:
  * it can be very large and the list view does not need it.
@@ -86,6 +96,21 @@ export function findSourceIdsInWorkspace(
     return prisma.source.findMany({
         where: { workspaceId, id: { in: sourceIds } },
         select: { id: true },
+    });
+}
+
+export function createSourceRecord(data: CreateSourceData) {
+    return prisma.source.create({
+        data: {
+            workspaceId: data.workspaceId,
+            type: data.type,
+            title: data.title,
+            content: data.content ?? null,
+            url: data.url ?? null,
+            status: data.status ?? "PENDING",
+            metadata: data.metadata,
+        },
+        select: sourceSelect,
     });
 }
 

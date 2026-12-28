@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import {
     bulkDeleteSourcesSchema,
     createSourceSchema,
+    importWebsiteSchema,
     listSourcesQuerySchema,
     sourceIdParamSchema,
     workspaceIdParamSchema,
@@ -12,6 +13,7 @@ import {
     createTextOrMarkdownSource,
     deleteSourceForWorkspace,
     getSourceForWorkspace,
+    importWebsiteSource,
     listSourcesForWorkspace,
 } from "../services/source.service.js";
 import { getSessionUserId } from "../lib/session.js";
@@ -69,4 +71,15 @@ export async function bulkDeleteSources(req: Request, res: Response) {
         input.sourceIds,
     );
     res.status(204).send();
+}
+
+export async function importWebsite(req: Request, res: Response) {
+    const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+    const input = importWebsiteSchema.parse(req.body);
+    const source = await importWebsiteSource(
+        workspaceId,
+        getSessionUserId(req),
+        input,
+    );
+    res.status(201).json(source);
 }

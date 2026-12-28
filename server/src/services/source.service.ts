@@ -1,4 +1,6 @@
+import { scrapeWebsite } from "../lib/firecrawl.js";
 import {
+    createSourceRecord,
     deleteSourceRecord,
     deleteSourcesByIds,
     findSourceByIdAndWorkspaceId,
@@ -10,6 +12,7 @@ import {
 import { NotFoundError } from "../types/app-error.js";
 import type {
     CreateSourceInput,
+    ImportWebsiteInput,
     ListSourcesQuery,
 } from "../validator/source.validator.js";
 import { getWorkspaceByIdForUser } from "./workspace.service.js";
@@ -38,6 +41,40 @@ export async function createTextOrMarkdownSource(
     input: CreateSourceInput,
 ) {
     await getWorkspaceByIdForUser(workspaceId, userId);
+}
+
+/**
+ * Scrapes a website with Firecrawl and saves its markdown as a WEBSITE source.
+ *
+ * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ *
+ * @param workspaceId - Workspace to attach the source to
+ * @param userId - Authenticated user's id
+ * @param input - URL and optional custom title
+ * @returns The new source record
+ * @throws {NotFoundError} When the workspace is not found for this user
+ * @throws {ValidationError} When Firecrawl is not configured or returns no content
+ */
+export async function importWebsiteSource(
+    workspaceId: string,
+    userId: string,
+    input: ImportWebsiteInput,
+): Promise<SourceRecord> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const scraped = await scrapeWebsite(input.url);
+
+    return createSourceRecord({
+        workspaceId,
+        type: "WEBSITE",
+        title: input.title || scraped.title || input.url,
+        content: scraped.markdown,
+        url: scraped.sourceUrl,
+        status: "PENDING",
+        metadata: {
+            importedFrom: scraped.sourceUrl,
+        },
+    });
 }
 
 /**
