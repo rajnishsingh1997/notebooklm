@@ -88,14 +88,25 @@ export function findSourceByIdAndWorkspaceId(
     });
 }
 
-/** Returns the ids from `sourceIds` that exist in this workspace. */
+/**
+ * Returns the sources from `sourceIds` that exist in this workspace, with
+ * their `metadata` so any stored files can be cleaned up after a delete.
+ */
 export function findSourceIdsInWorkspace(
     workspaceId: string,
     sourceIds: string[],
 ) {
     return prisma.source.findMany({
         where: { workspaceId, id: { in: sourceIds } },
-        select: { id: true },
+        select: { id: true, metadata: true },
+    });
+}
+
+/** Returns the `metadata` of every PDF source in a workspace. */
+export function findPdfSourceMetadataInWorkspace(workspaceId: string) {
+    return prisma.source.findMany({
+        where: { workspaceId, type: "PDF" },
+        select: { metadata: true },
     });
 }
 

@@ -53,6 +53,11 @@ export const importWebsiteSchema = z.object({
     title: z.string().trim().max(200).optional(),
 });
 
+/** Text fields sent alongside the file in the PDF upload form. */
+export const uploadPdfSchema = z.object({
+    title: z.string().trim().max(200).optional(),
+});
+
 export const importYoutubeSchema = z.object({
     url: z.string().trim().min(1, "YouTube URL is required"),
     title: z.string().trim().max(200).optional(),
@@ -78,6 +83,7 @@ export const importWebSearchSchema = z.object({
 export type CreateSourceInput = z.infer<typeof createSourceSchema>;
 export type ListSourcesQuery = z.infer<typeof listSourcesQuerySchema>;
 export type ImportWebsiteInput = z.infer<typeof importWebsiteSchema>;
+export type UploadPdfInput = z.infer<typeof uploadPdfSchema>;
 export type ImportYoutubeInput = z.infer<typeof importYoutubeSchema>;
 export type BulkDeleteSourcesInput = z.infer<typeof bulkDeleteSourcesSchema>;
 export type ReprocessSourcesInput = z.infer<typeof reprocessSourcesSchema>;

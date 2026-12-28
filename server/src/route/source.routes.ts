@@ -7,7 +7,9 @@ import {
     getSource,
     importWebsite,
     listSources,
+    uploadPdf,
 } from "../controller/source.controller.js";
+import { uploadSinglePdf } from "../middleware/upload.middleware.js";
 
 export const sourceRoutes = Router({ mergeParams: true });
 
@@ -15,5 +17,6 @@ sourceRoutes.get("/", asyncHandler(listSources));
 sourceRoutes.post("/", asyncHandler(createSource));
 sourceRoutes.post("/bulk-delete", asyncHandler(bulkDeleteSources));
 sourceRoutes.post("/import/website", asyncHandler(importWebsite));
+sourceRoutes.post("/upload", uploadSinglePdf, asyncHandler(uploadPdf));
 sourceRoutes.get("/:sourceId", asyncHandler(getSource));
 sourceRoutes.delete("/:sourceId", asyncHandler(deleteSource));

@@ -6,6 +6,7 @@ import {
     importWebsiteSchema,
     listSourcesQuerySchema,
     sourceIdParamSchema,
+    uploadPdfSchema,
     workspaceIdParamSchema,
 } from "../validator/source.validator.js";
 import {
@@ -15,8 +16,10 @@ import {
     getSourceForWorkspace,
     importWebsiteSource,
     listSourcesForWorkspace,
+    uploadPdfSource,
 } from "../services/source.service.js";
 import { getSessionUserId } from "../lib/session.js";
+import { ValidationError } from "../types/app-error.js";
 
 
 export const listSources = async (req: Request, res: Response) => {
@@ -79,6 +82,23 @@ export async function importWebsite(req: Request, res: Response) {
     const source = await importWebsiteSource(
         workspaceId,
         getSessionUserId(req),
+        input,
+    );
+    res.status(201).json(source);
+}
+
+export async function uploadPdf(req: Request, res: Response) {
+    const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+
+    if (!req.file) {
+        throw new ValidationError("PDF file is required");
+    }
+
+    const input = uploadPdfSchema.parse(req.body);
+    const source = await uploadPdfSource(
+        workspaceId,
+        getSessionUserId(req),
+        req.file,
         input,
     );
     res.status(201).json(source);

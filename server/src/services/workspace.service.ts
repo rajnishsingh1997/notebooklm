@@ -6,6 +6,11 @@ import {
     updateWorkspaceRecord,
     type WorkspaceRecord,
 } from "../repository/workspace.repository.js";
+import { findPdfSourceMetadataInWorkspace } from "../repository/source.repository.js";
+import {
+    deleteCloudinaryFiles,
+    storedFileFromMetadata,
+} from "../lib/cloudinary.js";
 
 import { NotFoundError } from "../types/app-error.js";
 import type {
@@ -82,7 +87,8 @@ export async function updateWorkspaceForUser(
 }
 
 /**
- * Deletes a workspace after verifying the user owns it.
+ * Deletes a workspace after verifying the user owns it. Its sources go with it
+ * (`onDelete: Cascade`), and their PDF files are then deleted from Cloudinary.
  *
  * @param workspaceId - Workspace to delete
  * @param userId - Authenticated user's id
@@ -95,5 +101,12 @@ export async function deleteWorkspaceForUser(
     userId: string,
 ) {
     await getWorkspaceByIdForUser(workspaceId, userId);
+
+    // Read the file references first: the cascade removes the source rows.
+    const pdfSources = await findPdfSourceMetadataInWorkspace(workspaceId);
     await deleteWorkspaceRecord(workspaceId);
+
+    await deleteCloudinaryFiles(
+        pdfSources.flatMap((source) => storedFileFromMetadata(source.metadata) ?? []),
+    );
 }

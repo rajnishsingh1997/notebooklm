@@ -1,4 +1,11 @@
+import {
+    deleteCloudinaryFiles,
+    storedFileFromMetadata,
+    uploadPdfToCloudinary,
+    type StoredFile,
+} from "../lib/cloudinary.js";
 import { scrapeWebsite } from "../lib/firecrawl.js";
+import { extractPdfFromBuffer } from "../lib/pdf.js";
 import {
     createSourceRecord,
     deleteSourceRecord,
@@ -14,6 +21,7 @@ import type {
     CreateSourceInput,
     ImportWebsiteInput,
     ListSourcesQuery,
+    UploadPdfInput,
 } from "../validator/source.validator.js";
 import { getWorkspaceByIdForUser } from "./workspace.service.js";
 
@@ -79,6 +87,57 @@ export async function importWebsiteSource(
 }
 
 /**
+ * Extracts a PDF's text, stores the file on Cloudinary and saves it as a PDF
+ * source.
+ *
+ * Text is extracted before the upload, so a file that is not a readable PDF
+ * (or has no text, like a scanned PDF) is rejected without being stored.
+ * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ *
+ * @param workspaceId - Workspace to attach the source to
+ * @param userId - Authenticated user's id
+ * @param file - PDF from the Multer upload, held in memory
+ * @param input - Optional custom title (defaults to the filename without `.pdf`)
+ * @returns The new source record
+ * @throws {NotFoundError} When the workspace is not found for this user
+ * @throws {ValidationError} When the file is not a readable PDF or has no text
+ * @throws {AppError} When Cloudinary is not configured, rejects the upload or fails
+ */
+export async function uploadPdfSource(
+    workspaceId: string,
+    userId: string,
+    file: Express.Multer.File,
+    input: UploadPdfInput,
+): Promise<SourceRecord> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const extracted = await extractPdfFromBuffer(file.buffer);
+    const upload = await uploadPdfToCloudinary(file.buffer, file.originalname);
+
+    try {
+        return await createSourceRecord({
+            workspaceId,
+            type: "PDF",
+            title: input.title || file.originalname.replace(/\.pdf$/i, ""),
+            content: extracted.text,
+            status: "PENDING",
+            metadata: {
+                fileUrl: upload.secureUrl,
+                fileName: upload.originalFilename,
+                fileSize: upload.bytes,
+                publicId: upload.publicId,
+                resourceType: upload.resourceType,
+                pageCount: extracted.pageCount,
+            },
+        });
+    } catch (error) {
+        // No source points at the file now, so don't leave it on Cloudinary.
+        await deleteCloudinaryFiles([upload]);
+        throw error;
+    }
+}
+
+/**
  * Loads a single source after verifying workspace ownership.
  *
  * @param workspaceId - Workspace the source belongs to
@@ -117,9 +176,18 @@ export async function deleteSourceForWorkspace(
     sourceId: string,
     userId: string,
 ) {
-    await getSourceForWorkspace(workspaceId, sourceId, userId);
+    const source = await getSourceForWorkspace(workspaceId, sourceId, userId);
     // TODO: remove the source's vectors from the index once source processing exists.
     await deleteSourceRecord(sourceId);
+    await deleteCloudinaryFiles(storedFilesOf([source]));
+}
+
+/**
+ * Collects the Cloudinary files of the given sources, skipping sources that
+ * have none (anything but a PDF).
+ */
+function storedFilesOf(sources: { metadata: unknown }[]): StoredFile[] {
+    return sources.flatMap((source) => storedFileFromMetadata(source.metadata) ?? []);
 }
 
 /**
@@ -153,4 +221,5 @@ export async function bulkDeleteSourcesForWorkspace(
     // TODO: remove each source's vectors from the index once source processing
     // exists. Do it before deleting the rows, so a failure leaves them retryable.
     await deleteSourcesByIds(workspaceId, uniqueIds);
+    await deleteCloudinaryFiles(storedFilesOf(found));
 }

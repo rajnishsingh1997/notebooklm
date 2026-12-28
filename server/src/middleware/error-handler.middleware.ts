@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import multer from "multer";
 import { flattenError, ZodError } from "zod";
 import { AppError } from "../types/app-error.js";
+import { MAX_PDF_SIZE_BYTES } from "./upload.middleware.js";
 
 export function errorHandler(
     error: unknown,
@@ -26,24 +27,11 @@ export function errorHandler(
     }
 
     if (error instanceof multer.MulterError) {
-        res.status(400).json({ error: error.message });
-        return;
-    }
-
-    if (error instanceof Error && error.message === "Only PDF files are allowed") {
-        res.status(400).json({ error: error.message });
-        return;
-    }
-
-    const cloudinaryError = error as Error & { http_code?: number; name?: string };
-    if (
-        cloudinaryError.name === "UnexpectedResponse" &&
-        cloudinaryError.http_code === 403
-    ) {
-        res.status(400).json({
-            error:
-                "Cloudinary upload rejected: your API key is missing Upload (create) permission. In Cloudinary Dashboard → Settings → API Keys, use the root secret or create a key with Upload enabled.",
-        });
+        const message =
+            error.code === "LIMIT_FILE_SIZE"
+                ? `File is too large. The limit is ${MAX_PDF_SIZE_BYTES / (1024 * 1024)} MB`
+                : error.message;
+        res.status(400).json({ error: message });
         return;
     }
 
