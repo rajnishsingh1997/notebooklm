@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-error'
 import { useSource } from '../hooks/use-sources'
+import { getSourceFileUrl } from '../lib/api'
 import { SOURCE_TYPE_LABELS } from '../lib/constants'
 import { sourceRoutes } from '../lib/routes'
 import { MarkdownPreview } from './markdown-preview'
@@ -53,7 +54,12 @@ export function SourceDetail({ workspaceId, sourceId }: SourceDetailProps) {
   }
 
   const metadata = source.metadata ?? {}
-  const fileUrl = typeof metadata.fileUrl === 'string' ? metadata.fileUrl : null
+  // The stored Cloudinary URL is not publicly readable; the server's file
+  // endpoint checks access and redirects to a short-lived link instead.
+  const fileUrl =
+    typeof metadata.publicId === 'string'
+      ? getSourceFileUrl(workspaceId, source.id)
+      : null
   const fileName =
     typeof metadata.fileName === 'string' ? metadata.fileName : null
   const chunkCount =
@@ -125,12 +131,7 @@ export function SourceDetail({ workspaceId, sourceId }: SourceDetailProps) {
         </div>
       ) : null}
 
-      {isProcessing ? (
-        <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Processing source — extracting text, chunking, and indexing for
-          search…
-        </div>
-      ) : source.status === 'FAILED' ? (
+      {source.status === 'FAILED' ? (
         <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-6 text-sm">
           <p className="font-medium text-destructive">Processing failed</p>
           {processingError ? (
@@ -138,7 +139,21 @@ export function SourceDetail({ workspaceId, sourceId }: SourceDetailProps) {
           ) : null}
         </div>
       ) : source.content ? (
-        <MarkdownPreview content={source.content} />
+        // The server saves the extracted text when the source is added, so
+        // it can be shown while chunking and indexing are still pending.
+        <>
+          {isProcessing ? (
+            <p className="text-sm text-muted-foreground">
+              Not indexed for search yet.
+            </p>
+          ) : null}
+          <MarkdownPreview content={source.content} />
+        </>
+      ) : isProcessing ? (
+        <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+          Processing source — extracting text, chunking, and indexing for
+          search…
+        </div>
       ) : (
         <div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           No extracted content available for this source.

@@ -1,317 +1,154 @@
-/**
- * MOCK: sources are not connected to the server yet. These functions use the
- * in-memory store in src/mocks/data.ts instead. Keep the signatures when replacing them with real requests,
- * so the hooks and components do not need to change.
- *
- * New and reprocessed sources move PENDING -> PROCESSING -> READY on a timer,
- * so the status badges and polling in the UI can be seen working.
- */
+import { apiFetch } from '@/lib/api'
 import { ApiError } from '@/lib/api-error'
-import { mockSources } from '@/mocks/data'
+import { SERVER_URL } from '@/lib/auth-client'
 import type {
   CreateSourceInput,
   ImportWebsiteInput,
   ImportYoutubeInput,
   Source,
   SourceFilters,
-  SourceStatus,
+  SourceListItem,
 } from './types'
 
-const MOCK_DELAY_MS = 300
-const PROCESSING_AFTER_MS = 1_500
-const READY_AFTER_MS = 5_000
-
-function delay(ms = MOCK_DELAY_MS) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+function sourcesPath(workspaceId: string) {
+  return `/api/workspaces/${encodeURIComponent(workspaceId)}/sources`
 }
 
-function findIndexOrThrow(workspaceId: string, sourceId: string) {
-  const index = mockSources.findIndex(
-    (source) => source.id === sourceId && source.workspaceId === workspaceId,
-  )
-
-  if (index === -1) {
-    throw new ApiError(404, 'Source not found')
-  }
-
-  return index
+function sourcePath(workspaceId: string, sourceId: string) {
+  return `${sourcesPath(workspaceId)}/${encodeURIComponent(sourceId)}`
 }
 
-function setStatus(sourceId: string, status: SourceStatus) {
-  const source = mockSources.find((item) => item.id === sourceId)
-
-  if (!source) {
-    return
-  }
-
-  source.status = status
-  source.updatedAt = new Date().toISOString()
-
-  if (status === 'READY') {
-    const length = source.content?.length ?? 0
-    source.metadata = {
-      ...source.metadata,
-      chunkCount: Math.max(1, Math.ceil(length / 800)),
-    }
-  }
-}
-
-function simulateProcessing(sourceId: string) {
-  setTimeout(() => setStatus(sourceId, 'PROCESSING'), PROCESSING_AFTER_MS)
-  setTimeout(() => setStatus(sourceId, 'READY'), READY_AFTER_MS)
-}
-
-function addSource(
-  workspaceId: string,
-  data: Pick<Source, 'type' | 'title' | 'content' | 'url' | 'metadata'>,
-): Source {
-  const now = new Date().toISOString()
-  const source: Source = {
-    id: `src_${crypto.randomUUID()}`,
-    workspaceId,
-    status: 'PENDING',
-    createdAt: now,
-    updatedAt: now,
-    ...data,
-  }
-
-  mockSources.push(source)
-  simulateProcessing(source.id)
-  return structuredClone(source)
-}
-
-function requireText(value: string, message: string) {
-  const trimmed = value.trim()
-
-  if (!trimmed) {
-    throw new ApiError(400, message)
-  }
-
-  return trimmed
-}
-
-function parseHttpUrl(value: string) {
-  try {
-    const url = new URL(value.trim())
-
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url
-    }
-  } catch {
-    // Fall through to the error below.
-  }
-
-  throw new ApiError(400, 'Enter a valid URL')
-}
-
-function parseYoutubeVideoId(value: string) {
-  const url = parseHttpUrl(value)
-
-  if (url.hostname === 'youtu.be') {
-    return url.pathname.slice(1) || null
-  }
-
-  if (url.hostname.endsWith('youtube.com')) {
-    return (
-      url.searchParams.get('v') ??
-      url.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1] ??
-      null
-    )
-  }
-
-  return null
-}
-
-export async function listSources(
+/**
+ * Lists a workspace's sources, newest first. List items leave out `content`
+ * and `metadata`; load a single source with `getSource` for those.
+ */
+export function listSources(
   workspaceId: string,
   filters?: SourceFilters,
-): Promise<Source[]> {
-  await delay()
+): Promise<SourceListItem[]> {
+  const params = new URLSearchParams()
 
-  const query = filters?.q?.trim().toLowerCase()
+  if (filters?.q) params.set('q', filters.q)
+  if (filters?.type) params.set('type', filters.type)
+  if (filters?.status) params.set('status', filters.status)
 
-  return mockSources
-    .filter(
-      (source) =>
-        source.workspaceId === workspaceId &&
-        (!filters?.type || source.type === filters.type) &&
-        (!filters?.status || source.status === filters.status) &&
-        (!query || source.title.toLowerCase().includes(query)),
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((source) => structuredClone(source))
+  const query = params.toString()
+  return apiFetch<SourceListItem[]>(
+    `${sourcesPath(workspaceId)}${query ? `?${query}` : ''}`,
+  )
 }
 
-export async function getSource(
+export function getSource(
   workspaceId: string,
   sourceId: string,
 ): Promise<Source> {
-  await delay()
-  return structuredClone(mockSources[findIndexOrThrow(workspaceId, sourceId)])
+  return apiFetch<Source>(sourcePath(workspaceId, sourceId))
 }
 
-export async function createSource(
+export function createSource(
   workspaceId: string,
   input: CreateSourceInput,
 ): Promise<Source> {
-  await delay()
-
-  return addSource(workspaceId, {
-    type: input.type,
-    title: requireText(input.title, 'Title is required'),
-    content: requireText(input.content, 'Content is required'),
-    url: null,
-    metadata: null,
+  return apiFetch<Source>(sourcesPath(workspaceId), {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
 }
 
-export async function importWebsiteSource(
+export function importWebsiteSource(
   workspaceId: string,
   input: ImportWebsiteInput,
 ): Promise<Source> {
-  await delay(800)
-
-  const url = parseHttpUrl(input.url)
-
-  return addSource(workspaceId, {
-    type: 'WEBSITE',
-    title: input.title?.trim() || url.hostname,
-    content: `# ${url.hostname}\n\nScraped page content will appear here once the API is connected.`,
-    url: url.toString(),
-    metadata: { importedFrom: url.toString() },
+  return apiFetch<Source>(`${sourcesPath(workspaceId)}/import/website`, {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
 }
 
-export async function importYoutubeSource(
+export function importYoutubeSource(
   workspaceId: string,
   input: ImportYoutubeInput,
 ): Promise<Source> {
-  await delay(800)
-
-  requireText(input.url, 'YouTube URL is required')
-  const videoId = parseYoutubeVideoId(input.url)
-
-  if (!videoId) {
-    throw new ApiError(400, 'Enter a valid YouTube URL')
-  }
-
-  return addSource(workspaceId, {
-    type: 'YOUTUBE',
-    title: input.title?.trim() || `YouTube: ${videoId}`,
-    content: 'The video transcript will appear here once the API is connected.',
-    url: input.url.trim(),
-    metadata: { videoId },
+  return apiFetch<Source>(`${sourcesPath(workspaceId)}/import/youtube`, {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
 }
 
-export async function uploadPdfSource(
+/** Sends the PDF as multipart form data; the browser sets the boundary header. */
+export function uploadPdfSource(
   workspaceId: string,
   file: File,
   title?: string,
 ): Promise<Source> {
-  await delay(800)
+  const form = new FormData()
+  form.append('file', file)
 
-  if (file.type !== 'application/pdf') {
-    throw new ApiError(400, 'Only PDF files can be uploaded')
+  if (title?.trim()) {
+    form.append('title', title.trim())
   }
 
-  return addSource(workspaceId, {
-    type: 'PDF',
-    title: title?.trim() || file.name.replace(/\.pdf$/i, ''),
-    content: 'Extracted PDF text will appear here once the API is connected.',
-    url: null,
-    metadata: {
-      // A local link to the chosen file, so "Open PDF" works in the mock.
-      fileUrl: URL.createObjectURL(file),
-      fileName: file.name,
-      fileSize: file.size,
-    },
+  return apiFetch<Source>(`${sourcesPath(workspaceId)}/upload`, {
+    method: 'POST',
+    body: form,
   })
 }
 
-export async function deleteSource(
+/**
+ * Link that opens a source's stored file (a PDF). The server checks access
+ * with the session cookie and redirects to a short-lived Cloudinary URL, so
+ * use it as a plain `<a href>` rather than fetching it.
+ */
+export function getSourceFileUrl(workspaceId: string, sourceId: string) {
+  return `${SERVER_URL}${sourcePath(workspaceId, sourceId)}/file`
+}
+
+export function deleteSource(
   workspaceId: string,
   sourceId: string,
 ): Promise<void> {
-  await delay()
-  mockSources.splice(findIndexOrThrow(workspaceId, sourceId), 1)
+  return apiFetch<void>(sourcePath(workspaceId, sourceId), {
+    method: 'DELETE',
+  })
 }
 
-/** Matches the server: if any id is missing, nothing is deleted. */
-export async function bulkDeleteSources(
+/** All-or-nothing on the server: if any id is missing, nothing is deleted. */
+export function bulkDeleteSources(
   workspaceId: string,
   sourceIds: string[],
 ): Promise<void> {
-  await delay()
-
-  const uniqueIds = [...new Set(sourceIds)]
-  const missing = uniqueIds.filter(
-    (id) =>
-      !mockSources.some(
-        (source) => source.id === id && source.workspaceId === workspaceId,
-      ),
-  )
-
-  if (missing.length > 0) {
-    throw new ApiError(404, `Sources not found: ${missing.join(', ')}`)
-  }
-
-  for (let index = mockSources.length - 1; index >= 0; index -= 1) {
-    if (uniqueIds.includes(mockSources[index].id)) {
-      mockSources.splice(index, 1)
-    }
-  }
+  return apiFetch<void>(`${sourcesPath(workspaceId)}/bulk-delete`, {
+    method: 'POST',
+    body: JSON.stringify({ sourceIds }),
+  })
 }
 
-function restartProcessing(source: Source) {
-  const metadata = { ...source.metadata }
-  delete metadata.processingError
-
-  source.status = 'PENDING'
-  source.metadata = metadata
-  source.updatedAt = new Date().toISOString()
-  simulateProcessing(source.id)
+/*
+ * The server has no endpoints for these yet: sources are not processed, so
+ * none can fail and need reprocessing, and web search import is not built.
+ * They reject with a clear message until those endpoints exist.
+ */
+function notAvailable(feature: string): never {
+  throw new ApiError(501, `${feature} is not available yet`)
 }
 
 export async function reprocessSources(
-  workspaceId: string,
-  sourceIds?: string[],
+  _workspaceId: string,
+  _sourceIds?: string[],
 ): Promise<{ reprocessed: number }> {
-  await delay()
-
-  const targets = mockSources.filter(
-    (source) =>
-      source.workspaceId === workspaceId &&
-      source.status === 'FAILED' &&
-      (!sourceIds?.length || sourceIds.includes(source.id)),
-  )
-
-  targets.forEach(restartProcessing)
-  return { reprocessed: targets.length }
+  return notAvailable('Reprocessing sources')
 }
 
 export async function reprocessSource(
-  workspaceId: string,
-  sourceId: string,
+  _workspaceId: string,
+  _sourceId: string,
 ): Promise<{ reprocessed: boolean }> {
-  await delay()
-  restartProcessing(mockSources[findIndexOrThrow(workspaceId, sourceId)])
-  return { reprocessed: true }
+  return notAvailable('Reprocessing sources')
 }
 
 export async function importWebSearchSource(
-  workspaceId: string,
-  input: { title: string; content: string; url: string },
+  _workspaceId: string,
+  _input: { title: string; content: string; url: string },
 ): Promise<Source> {
-  await delay()
-
-  const url = parseHttpUrl(input.url)
-
-  return addSource(workspaceId, {
-    type: 'WEBSITE',
-    title: requireText(input.title, 'Title is required'),
-    content: requireText(input.content, 'Content is required'),
-    url: url.toString(),
-    metadata: { importedFrom: 'web-search', sourceUrl: url.toString() },
-  })
+  return notAvailable('Importing web search results')
 }

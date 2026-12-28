@@ -5,6 +5,7 @@ import {
     createSource,
     deleteSource,
     getSource,
+    getSourceFile,
     importWebsite,
     importYoutube,
     listSources,
@@ -21,4 +22,5 @@ sourceRoutes.post("/import/website", asyncHandler(importWebsite));
 sourceRoutes.post("/import/youtube", asyncHandler(importYoutube));
 sourceRoutes.post("/upload", uploadSinglePdf, asyncHandler(uploadPdf));
 sourceRoutes.get("/:sourceId", asyncHandler(getSource));
+sourceRoutes.get("/:sourceId/file", asyncHandler(getSourceFile));
 sourceRoutes.delete("/:sourceId", asyncHandler(deleteSource));

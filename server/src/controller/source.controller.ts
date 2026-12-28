@@ -14,6 +14,7 @@ import {
     bulkDeleteSourcesForWorkspace,
     createTextOrMarkdownSource,
     deleteSourceForWorkspace,
+    getSourceFileUrl,
     getSourceForWorkspace,
     importWebsiteSource,
     importYoutubeSource,
@@ -55,6 +56,20 @@ export async function getSource(req: Request, res: Response) {
         getSessionUserId(req),
     );
     res.json(source);
+}
+
+/**
+ * Opens a source's stored file by redirecting to a fresh signed URL. Used as
+ * a plain link (`<a href>`), so the browser sends the session cookie itself.
+ */
+export async function getSourceFile(req: Request, res: Response) {
+    const { workspaceId, sourceId } = sourceIdParamSchema.parse(req.params);
+    const url = await getSourceFileUrl(
+        workspaceId,
+        sourceId,
+        getSessionUserId(req),
+    );
+    res.redirect(302, url);
 }
 
 export async function deleteSource(req: Request, res: Response) {

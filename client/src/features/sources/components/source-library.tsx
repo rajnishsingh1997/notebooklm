@@ -61,7 +61,7 @@ import {
   SOURCE_TYPES,
 } from '../lib/constants'
 import type {
-  Source,
+  SourceListItem,
   SourceFilters,
   SourceStatus,
   SourceType,
@@ -80,7 +80,7 @@ type SourceLibraryProps = {
 export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [addOpen, setAddOpen] = useState(false)
-  const [deletingSource, setDeletingSource] = useState<Source | null>(null)
+  const [deletingSource, setDeletingSource] = useState<SourceListItem | null>(null)
   const [filters, setFilters] = useState<SourceFilters>({})
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectionMode, setSelectionMode] = useState(false)

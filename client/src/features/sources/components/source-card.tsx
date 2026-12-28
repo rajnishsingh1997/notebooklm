@@ -17,15 +17,15 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SOURCE_TYPE_LABELS } from '../lib/constants'
 import { sourceRoutes } from '../lib/routes'
-import type { Source } from '../lib/types'
+import type { SourceListItem } from '../lib/types'
 import { SourceStatusBadge } from './source-status-badge'
 import { SourceTypeIcon } from './source-type-icon'
 import { cn } from '@/lib/utils'
 
 type SourceCardProps = {
-  source: Source
-  onDelete?: (source: Source) => void
-  onReprocess?: (source: Source) => void
+  source: SourceListItem
+  onDelete?: (source: SourceListItem) => void
+  onReprocess?: (source: SourceListItem) => void
   className?: string
 }
 
@@ -114,11 +114,6 @@ export function SourceCard({
 
       <CardContent className="relative flex items-center justify-between gap-3">
         <SourceStatusBadge status={source.status} />
-        {source.content ? (
-          <p className="line-clamp-1 min-w-0 flex-1 text-right text-xs text-muted-foreground">
-            {source.content.slice(0, 120)}
-          </p>
-        ) : null}
       </CardContent>
     </Card>
   )

@@ -1,5 +1,6 @@
 import {
     deleteCloudinaryFiles,
+    getSignedCloudinaryDownloadUrl,
     storedFileFromMetadata,
     uploadPdfToCloudinary,
     type StoredFile,
@@ -17,7 +18,7 @@ import {
     type SourceListRecord,
     type SourceRecord,
 } from "../repository/source.repository.js";
-import { NotFoundError } from "../types/app-error.js";
+import { AppError, NotFoundError } from "../types/app-error.js";
 import type {
     CreateSourceInput,
     ImportWebsiteInput,
@@ -198,6 +199,40 @@ export async function getSourceForWorkspace(
     }
 
     return source;
+}
+
+/**
+ * Creates a short-lived link to a source's stored file (a PDF) after
+ * verifying ownership. The plain Cloudinary URL in `metadata.fileUrl` cannot
+ * be used, because the account blocks public delivery of PDFs.
+ *
+ * @param workspaceId - Workspace the source belongs to
+ * @param sourceId - Source whose file to open
+ * @param userId - Authenticated user's id
+ * @returns A signed URL that serves the file inline and expires after one hour
+ * @throws {NotFoundError} When the source is not found for this user or has no stored file
+ * @throws {AppError} 503 when Cloudinary is not configured
+ */
+export async function getSourceFileUrl(
+    workspaceId: string,
+    sourceId: string,
+    userId: string,
+): Promise<string> {
+    const source = await getSourceForWorkspace(workspaceId, sourceId, userId);
+    const file = storedFileFromMetadata(source.metadata);
+
+    if (!file) {
+        throw new NotFoundError("This source has no stored file");
+    }
+
+    const url = getSignedCloudinaryDownloadUrl(file.publicId, file.resourceType);
+
+    if (!url) {
+        console.error("Cloudinary credentials are not set");
+        throw new AppError(503, "The file is unavailable right now");
+    }
+
+    return url;
 }
 
 /**

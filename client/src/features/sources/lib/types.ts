@@ -15,6 +15,9 @@ export type Source = {
   updatedAt: string
 }
 
+/** A source as the list endpoint returns it: without `content` and `metadata`. */
+export type SourceListItem = Omit<Source, 'content' | 'metadata'>
+
 export type SourceFilters = {
   q?: string
   type?: SourceType
