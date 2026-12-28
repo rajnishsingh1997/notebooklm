@@ -6,6 +6,7 @@ import {
     deleteSource,
     getSource,
     importWebsite,
+    importYoutube,
     listSources,
     uploadPdf,
 } from "../controller/source.controller.js";
@@ -17,6 +18,7 @@ sourceRoutes.get("/", asyncHandler(listSources));
 sourceRoutes.post("/", asyncHandler(createSource));
 sourceRoutes.post("/bulk-delete", asyncHandler(bulkDeleteSources));
 sourceRoutes.post("/import/website", asyncHandler(importWebsite));
+sourceRoutes.post("/import/youtube", asyncHandler(importYoutube));
 sourceRoutes.post("/upload", uploadSinglePdf, asyncHandler(uploadPdf));
 sourceRoutes.get("/:sourceId", asyncHandler(getSource));
 sourceRoutes.delete("/:sourceId", asyncHandler(deleteSource));

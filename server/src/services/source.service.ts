@@ -6,6 +6,7 @@ import {
 } from "../lib/cloudinary.js";
 import { scrapeWebsite } from "../lib/firecrawl.js";
 import { extractPdfFromBuffer } from "../lib/pdf.js";
+import { fetchYoutubeTranscript } from "../lib/youtube.js";
 import {
     createSourceRecord,
     deleteSourceRecord,
@@ -20,6 +21,7 @@ import { NotFoundError } from "../types/app-error.js";
 import type {
     CreateSourceInput,
     ImportWebsiteInput,
+    ImportYoutubeInput,
     ListSourcesQuery,
     UploadPdfInput,
 } from "../validator/source.validator.js";
@@ -82,6 +84,42 @@ export async function importWebsiteSource(
         status: "PENDING",
         metadata: {
             importedFrom: scraped.sourceUrl,
+        },
+    });
+}
+
+/**
+ * Fetches a YouTube video's transcript and saves it as a YOUTUBE source.
+ *
+ * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ *
+ * @param workspaceId - Workspace to attach the source to
+ * @param userId - Authenticated user's id
+ * @param input - Video URL and optional custom title
+ * @returns The new source record
+ * @throws {NotFoundError} When the workspace is not found for this user
+ * @throws {ValidationError} When the URL is not a YouTube video, or the video
+ *   is unavailable or has no captions
+ * @throws {AppError} When YouTube blocks the request or fails
+ */
+export async function importYoutubeSource(
+    workspaceId: string,
+    userId: string,
+    input: ImportYoutubeInput,
+): Promise<SourceRecord> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const video = await fetchYoutubeTranscript(input.url);
+
+    return createSourceRecord({
+        workspaceId,
+        type: "YOUTUBE",
+        title: input.title || video.title || video.url,
+        content: video.content,
+        url: video.url,
+        status: "PENDING",
+        metadata: {
+            videoId: video.videoId,
         },
     });
 }
