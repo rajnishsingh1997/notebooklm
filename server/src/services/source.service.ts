@@ -53,7 +53,8 @@ export async function createTextOrMarkdownSource(
  * @param input - URL and optional custom title
  * @returns The new source record
  * @throws {NotFoundError} When the workspace is not found for this user
- * @throws {ValidationError} When Firecrawl is not configured or returns no content
+ * @throws {ValidationError} When the URL cannot be scraped or has no content
+ * @throws {AppError} When Firecrawl is not configured, rate limited, failing or too slow
  */
 export async function importWebsiteSource(
     workspaceId: string,
