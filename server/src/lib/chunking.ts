@@ -4,11 +4,14 @@
 
 import { CHUNK_OVERLAP, CHUNK_SIZE } from "./ai-config.js";
 
+/** Plain values only, so it can be saved in a JSON column. */
+export type ChunkMetadata = Record<string, string | number | boolean>;
+
 export type TextChunk = {
     /** Position in the source, starting at 0. */
     index: number;
     content: string;
-    metadata?: Record<string, unknown>;
+    metadata?: ChunkMetadata;
 };
 
 type ChunkOptions = {
@@ -29,7 +32,7 @@ const SEPARATORS = ["\n\n", "\n", ". ", " "];
  */
 export function chunkText(
     text: string,
-    options: ChunkOptions & { metadata?: Record<string, unknown> } = {},
+    options: ChunkOptions & { metadata?: ChunkMetadata } = {},
 ): TextChunk[] {
     return splitText(text, options).map((content, index) => ({
         index,

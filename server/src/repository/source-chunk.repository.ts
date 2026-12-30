@@ -29,25 +29,28 @@ export function deleteChunksBySourceId(sourceId: string) {
     });
 }
 
+/** Saves all chunks in one statement, which stays fast for large sources. */
 export function createSourceChunks(chunks: CreateSourceChunkData[]) {
-    if (chunks.length === 0) {
-        return Promise.resolve([]);
-    }
+    return prisma.sourceChunk.createManyAndReturn({
+        data: chunks,
+        select: sourceChunkSelect,
+    });
+}
 
-    return prisma.$transaction(
-        chunks.map((chunk) =>
-            prisma.sourceChunk.create({
-                data: {
-                    sourceId: chunk.sourceId,
-                    index: chunk.index,
-                    content: chunk.content,
-                    tokenCount: chunk.tokenCount ?? null,
-                    metadata: chunk.metadata,
-                },
-                select: sourceChunkSelect,
-            }),
-        ),
-    );
+/**
+ * Swaps a source's chunks for new ones, for example when it is processed again.
+ * Both steps run in one transaction, so if saving fails the old chunks stay.
+ */
+export async function replaceSourceChunks(
+    sourceId: string,
+    chunks: Omit<CreateSourceChunkData, "sourceId">[],
+) {
+    const [, created] = await prisma.$transaction([
+        deleteChunksBySourceId(sourceId),
+        createSourceChunks(chunks.map((chunk) => ({ ...chunk, sourceId }))),
+    ]);
+
+    return created;
 }
 
 export function findChunksBySourceId(sourceId: string) {
