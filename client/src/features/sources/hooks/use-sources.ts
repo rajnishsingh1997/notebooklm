@@ -47,7 +47,8 @@ export function useSource(workspaceId: string, sourceId: string) {
   return useQuery({
     queryKey: sourceKeys(workspaceId).detail(sourceId),
     queryFn: () => getSource(workspaceId, sourceId),
-    retry: (_, error) => !(error instanceof ApiError && error.status === 404),
+    retry: (failureCount, error) =>
+      failureCount < 3 && !(error instanceof ApiError && error.status === 404),
   })
 }
 

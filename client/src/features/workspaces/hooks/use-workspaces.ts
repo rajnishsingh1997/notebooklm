@@ -25,7 +25,8 @@ export function useWorkspace(id: string) {
   return useQuery({
     queryKey: workspaceKeys.detail(id),
     queryFn: () => getWorkspace(id),
-    retry: (_, error) => !(error instanceof ApiError && error.status === 404),
+    retry: (failureCount, error) =>
+      failureCount < 3 && !(error instanceof ApiError && error.status === 404),
   })
 }
 
