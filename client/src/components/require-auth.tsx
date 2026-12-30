@@ -1,15 +1,6 @@
-import { LogInIcon } from 'lucide-react'
-import { Outlet } from 'react-router'
-import { Button } from '@/components/ui/button'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@/components/ui/empty'
+import { Navigate, Outlet } from 'react-router'
 import { Spinner } from '@/components/ui/spinner'
-import { authClient, signInWithGoogle } from '@/lib/auth-client'
+import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 
 type RequireAuthProps = {
@@ -19,7 +10,7 @@ type RequireAuthProps = {
 
 /**
  * Layout route for pages that call the API. The server answers 401 without a
- * session, so show a sign-in prompt instead of rendering the page.
+ * session, so send signed-out visitors to the intro page, where they can sign in.
  */
 export function RequireAuth({ fullScreen = false }: RequireAuthProps) {
   const { data: session, isPending } = authClient.useSession()
@@ -37,24 +28,7 @@ export function RequireAuth({ fullScreen = false }: RequireAuthProps) {
   }
 
   if (!session) {
-    return (
-      <div className={frame}>
-        <Empty className="max-w-md rounded-3xl border bg-card py-16">
-          <EmptyHeader>
-            <EmptyTitle>Sign in to see your notebooks</EmptyTitle>
-            <EmptyDescription>
-              Your notebooks and sources are saved to your account.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={signInWithGoogle}>
-              <LogInIcon />
-              Sign in with Google
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </div>
-    )
+    return <Navigate to="/" replace />
   }
 
   return <Outlet />

@@ -1,0 +1,175 @@
+/* Colours for the intro page's artwork only. The page itself uses the app's
+   theme, so it matches the dashboard. Each source type has one highlighter ink. */
+.intro {
+  --intro-paper: #ffffff;
+  --intro-paper-ink: #1b1b1b;
+  --intro-line: #1b1b1b24;
+  --intro-cover: var(--primary);
+  --intro-website: #9fd3ff;
+  --intro-youtube: #ffb0c4;
+  --intro-pdf: #a9ebb5;
+}
+
+.dark .intro {
+  --intro-paper: #ededed;
+  --intro-cover: oklch(0.371 0 0);
+}
+
+/* The highlighter: ink sweeps across the text in reading order. */
+.intro-mark {
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 0 / 0% 100%;
+  padding-block: 0.12em;
+}
+
+.intro-mark[data-marked='true'] {
+  background-size: 100% 100%;
+  transition: background-size 1000ms cubic-bezier(0.45, 0, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-mark[data-marked='true'] {
+    transition: none;
+  }
+}
+
+/* Student scene. Steps come from data attributes; small idle movements loop. */
+.student-scene g,
+.student-scene circle,
+.student-scene path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.scene-arm {
+  fill: none;
+  stroke-width: 42;
+  stroke-linecap: round;
+}
+
+.scene-card {
+  transition: opacity 500ms;
+}
+
+.scene-card[data-landed='true'] {
+  opacity: 0;
+  transform: translate(var(--x), var(--y)) scale(0.3);
+  transition:
+    transform 1000ms cubic-bezier(0.5, 0, 0.3, 1),
+    opacity 200ms 850ms;
+}
+
+.scene-line {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: opacity 400ms;
+}
+
+.scene-line[data-drawn='true'] {
+  stroke-dashoffset: 0;
+  opacity: 0.95;
+  transition:
+    stroke-dashoffset 900ms 1000ms ease-out,
+    opacity 100ms 1000ms;
+}
+
+.student-scene .scene-head {
+  transform: translateY(5px) rotate(-3deg);
+  transform-origin: 50% 100%;
+  transition: transform 600ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.scene-thought {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 350ms,
+    transform 500ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+.scene-eyes-up {
+  opacity: 0;
+}
+
+.scene-brows {
+  transition: transform 400ms;
+}
+
+[data-understood='true'] {
+  & .scene-head {
+    transform: rotate(3deg);
+  }
+  & .scene-thought {
+    opacity: 1;
+    transform: none;
+  }
+  & .scene-eyes-up {
+    opacity: 1;
+  }
+  & .scene-eyes-down {
+    opacity: 0;
+  }
+  & .scene-brows {
+    transform: translateY(-5px);
+  }
+}
+
+.scene-float {
+  animation: scene-float 4.5s ease-in-out infinite;
+}
+
+.scene-breathe {
+  animation: scene-breathe 4s ease-in-out infinite;
+}
+
+.scene-write {
+  animation: scene-write 1.3s ease-in-out infinite;
+}
+
+/* view-box, so the orbit turns around the Earth and not its own middle. */
+.student-scene .scene-orbit {
+  transform-box: view-box;
+  transform-origin: 548px 136px;
+  animation: scene-orbit 9s linear infinite;
+}
+
+[data-understood='true'] .scene-write {
+  animation-play-state: paused;
+}
+
+@keyframes scene-float {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes scene-breathe {
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@keyframes scene-write {
+  25% {
+    transform: translate(-5px, 2px);
+  }
+  50% {
+    transform: translate(-9px, -1px);
+  }
+  75% {
+    transform: translate(-3px, 3px);
+  }
+}
+
+@keyframes scene-orbit {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-scene * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

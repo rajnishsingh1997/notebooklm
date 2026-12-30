@@ -4,8 +4,14 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { authClient, signInWithGoogle } from '@/lib/auth-client'
+import { cn } from '@/lib/utils'
 
-export function Header() {
+type HeaderProps = {
+  /** For the inner row, so a page can line it up with its own content. */
+  contentClassName?: string
+}
+
+export function Header({ contentClassName }: HeaderProps) {
   const queryClient = useQueryClient()
   const { data: session, isPending } = authClient.useSession()
   const user = session?.user
@@ -18,7 +24,12 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background">
-      <div className="flex h-14 items-center justify-between px-4">
+      <div
+        className={cn(
+          'flex h-14 items-center justify-between px-4',
+          contentClassName,
+        )}
+      >
         <Link
           to="/"
           className="font-heading text-base font-semibold tracking-tight sm:text-lg"

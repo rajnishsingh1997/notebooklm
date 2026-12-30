@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 import { RequireAuth } from '@/components/require-auth'
+import { IntroPage } from '@/features/intro'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { RootLayout } from '@/pages/root-layout'
@@ -15,9 +16,11 @@ import {
 function App() {
   return (
     <Routes>
+      {/* Signed-out landing page, with its own version of the header and footer. */}
+      <Route index element={<IntroPage />} />
+
       {/* Pages with the app header and footer. */}
       <Route element={<RootLayout />}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route element={<RequireAuth />}>
           <Route path="dashboard" element={<DashboardPage />} />
         </Route>
