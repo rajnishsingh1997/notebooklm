@@ -18,6 +18,11 @@ export const auth = betterAuth({
     baseURL: requireEnv("BETTER_AUTH_URL"),
     // The frontend, which calls these routes from another origin
     trustedOrigins: [requireEnv("CLIENT_URL")],
+    // A cancelled or failed Google sign-in returns to the frontend with
+    // ?error=<code>, instead of Better Auth's own error page on this server
+    onAPIError: {
+        errorURL: requireEnv("CLIENT_URL"),
+    },
     socialProviders: {
         google: {
             clientId: requireEnv("GOOGLE_CLIENT_ID"),

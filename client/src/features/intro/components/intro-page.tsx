@@ -1,12 +1,12 @@
-import { useState } from 'react'
 import { LogInIcon } from 'lucide-react'
-import { Navigate } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { SourceTypeIcon } from '@/features/sources/components/source-type-icon'
-import { authClient, signInWithGoogle } from '@/lib/auth-client'
+import { useGoogleSignIn } from '@/hooks/use-google-sign-in'
+import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { ImportAnimation } from './import-animation'
 import { StudentScene } from './student-scene'
@@ -132,37 +132,38 @@ export function IntroPage() {
   )
 }
 
-function SignInButton() {
-  const [isStarting, setIsStarting] = useState(false)
-  const [failed, setFailed] = useState(false)
-
-  async function start() {
-    setIsStarting(true)
-    setFailed(false)
-    try {
-      const { error } = await signInWithGoogle()
-      setFailed(Boolean(error))
-    } catch {
-      setFailed(true)
-    } finally {
-      setIsStarting(false)
-    }
+/** The server sends failed sign-ins back here with ?error=<code>. */
+function getSignInMessage(errorCode: string | null) {
+  if (!errorCode) return 'New here? This creates your account too.'
+  if (errorCode === 'access_denied') {
+    return 'Sign-in was cancelled. You can try again whenever you like.'
   }
+  return 'Google sign-in didn’t finish. Please try again.'
+}
+
+function SignInButton() {
+  const [searchParams] = useSearchParams()
+  const { signIn, isStarting } = useGoogleSignIn()
+  const errorCode = searchParams.get('error')
 
   return (
     <div className="mt-7">
       <Button
-        onClick={() => void start()}
+        onClick={signIn}
         disabled={isStarting}
         className="h-12 px-5 text-base"
       >
         {isStarting ? <Spinner /> : <LogInIcon />}
         Continue with Google
       </Button>
-      <p className="mt-3 text-sm text-muted-foreground" role="status">
-        {failed
-          ? 'Could not start Google sign-in. Please try again in a moment.'
-          : 'New here? This creates your account too.'}
+      <p
+        role="status"
+        className={cn(
+          'mt-3 text-sm',
+          errorCode ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {getSignInMessage(errorCode)}
       </p>
     </div>
   )

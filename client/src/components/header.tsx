@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { authClient, signInWithGoogle } from '@/lib/auth-client'
+import { useGoogleSignIn } from '@/hooks/use-google-sign-in'
+import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 
 type HeaderProps = {
@@ -14,6 +15,7 @@ type HeaderProps = {
 export function Header({ contentClassName }: HeaderProps) {
   const queryClient = useQueryClient()
   const { data: session, isPending } = authClient.useSession()
+  const { signIn, isStarting } = useGoogleSignIn()
   const user = session?.user
 
   async function signOut() {
@@ -57,11 +59,14 @@ export function Header({ contentClassName }: HeaderProps) {
               <Button
                 variant="ghost"
                 className="px-1.5 sm:px-2.5"
-                onClick={signInWithGoogle}
+                onClick={signIn}
+                disabled={isStarting}
               >
                 Log in
               </Button>
-              <Button onClick={signInWithGoogle}>Sign up</Button>
+              <Button onClick={signIn} disabled={isStarting}>
+                Sign up
+              </Button>
             </>
           )}
         </div>
