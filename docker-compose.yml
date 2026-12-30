@@ -17,5 +17,16 @@ services:
       timeout: 5s
       retries: 5
 
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    container_name: notebooklm-qdrant
+    restart: unless-stopped
+    # No API key locally, so only this machine may connect.
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
 volumes:
   postgres_data:
+  qdrant_data:
