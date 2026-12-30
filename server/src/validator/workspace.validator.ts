@@ -1,7 +1,6 @@
 import { z } from "zod";
+import { CHAT_MODELS } from "../lib/ai-config.js";
 
-
-export const CHAT_MODELS = ["gpt-3.5-turbo", "gpt-4o-mini"] as const;
 export const createWorkspaceSchema = z.object({
     title: z.string().trim().min(1, "Title is required").max(120),
     description: z.string().trim().max(500).optional(),
