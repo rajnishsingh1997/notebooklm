@@ -20,3 +20,4 @@ Thumbs.db
 .vscode/*
 !.vscode/settings.json
 docs/ARCHITECTURE.md
+.ua/
