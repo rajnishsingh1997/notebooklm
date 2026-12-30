@@ -11,6 +11,7 @@ import {
     deleteCloudinaryFiles,
     storedFileFromMetadata,
 } from "../lib/cloudinary.js";
+import { deleteWorkspaceVectors } from "../lib/qdrant.js";
 
 import { NotFoundError } from "../types/app-error.js";
 import type {
@@ -88,7 +89,8 @@ export async function updateWorkspaceForUser(
 
 /**
  * Deletes a workspace after verifying the user owns it. Its sources go with it
- * (`onDelete: Cascade`), and their PDF files are then deleted from Cloudinary.
+ * (`onDelete: Cascade`), and their vectors and PDF files are then deleted from
+ * Qdrant and Cloudinary.
  *
  * @param workspaceId - Workspace to delete
  * @param userId - Authenticated user's id
@@ -105,6 +107,7 @@ export async function deleteWorkspaceForUser(
     // Read the file references first: the cascade removes the source rows.
     const pdfSources = await findPdfSourceMetadataInWorkspace(workspaceId);
     await deleteWorkspaceRecord(workspaceId);
+    await deleteWorkspaceVectors(workspaceId);
 
     await deleteCloudinaryFiles(
         pdfSources.flatMap((source) => storedFileFromMetadata(source.metadata) ?? []),

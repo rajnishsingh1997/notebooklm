@@ -7,6 +7,7 @@ import {
 } from "../lib/cloudinary.js";
 import { scrapeWebsite } from "../lib/firecrawl.js";
 import { extractPdfFromBuffer } from "../lib/pdf.js";
+import { deleteSourceVectors } from "../lib/qdrant.js";
 import { fetchYoutubeTranscript } from "../lib/youtube.js";
 import {
     createSourceRecord,
@@ -255,7 +256,8 @@ export async function getSourceFileUrl(
 }
 
 /**
- * Deletes a source and its Postgres chunks after verifying ownership.
+ * Deletes a source after verifying ownership, along with its chunks, vectors
+ * and stored file.
  *
  * @param workspaceId - Workspace the source belongs to
  * @param sourceId - Source to delete
@@ -269,8 +271,8 @@ export async function deleteSourceForWorkspace(
     userId: string,
 ) {
     const source = await getSourceForWorkspace(workspaceId, sourceId, userId);
-    // TODO: remove the source's vectors from the index once source processing exists.
     await deleteSourceRecord(sourceId);
+    await deleteSourceVectors([sourceId]);
     await deleteCloudinaryFiles(storedFilesOf([source]));
 }
 
@@ -310,8 +312,7 @@ export async function bulkDeleteSourcesForWorkspace(
         throw new NotFoundError(`Sources not found: ${missing.join(", ")}`);
     }
 
-    // TODO: remove each source's vectors from the index once source processing
-    // exists. Do it before deleting the rows, so a failure leaves them retryable.
     await deleteSourcesByIds(workspaceId, uniqueIds);
+    await deleteSourceVectors(uniqueIds);
     await deleteCloudinaryFiles(storedFilesOf(found));
 }

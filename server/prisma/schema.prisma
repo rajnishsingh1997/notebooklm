@@ -127,7 +127,8 @@ model Source {
 }
 
 model SourceChunk {
-  id         String   @id @default(cuid())
+  // Also the point id in Qdrant, which only accepts UUIDs.
+  id         String   @id @default(uuid())
   sourceId   String
   index      Int
   content    String

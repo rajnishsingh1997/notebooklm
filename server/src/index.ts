@@ -4,6 +4,7 @@ import cors from "cors";
 import bodyParser from "body-parser";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
+import { ensureSourceChunksCollection } from "./lib/qdrant.js";
 import { errorHandler } from "./middleware/error-handler.middleware.js";
 import { workspaceRoutes } from "./route/workspace.routes.js";
 
@@ -38,4 +39,9 @@ app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
+});
+
+// Search is optional for the rest of the app, so keep running if Qdrant is down.
+ensureSourceChunksCollection().catch((error: unknown) => {
+  console.error("Could not prepare the Qdrant collection:", error);
 });
