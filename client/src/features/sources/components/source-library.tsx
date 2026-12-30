@@ -84,6 +84,7 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
   const [filters, setFilters] = useState<SourceFilters>({})
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectionMode, setSelectionMode] = useState(false)
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
 
   const { data: sources, isLoading, error } = useSources(workspaceId, filters)
   const deleteSource = useDeleteSource(workspaceId)
@@ -103,8 +104,15 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
 
   const hasActiveFilters = activeFilterCount > 0
 
+  // Drop the selection too, so bulk delete never includes sources that the
+  // new filters hide.
+  function updateFilters(nextFilters: SourceFilters) {
+    setFilters(nextFilters)
+    setSelectedIds([])
+  }
+
   function clearFilters() {
-    setFilters({})
+    updateFilters({})
   }
 
   function exitSelectionMode() {
@@ -140,10 +148,10 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
               placeholder="Search sources..."
               value={filters.q ?? ''}
               onChange={(event) =>
-                setFilters((current) => ({
-                  ...current,
+                updateFilters({
+                  ...filters,
                   q: event.target.value,
-                }))
+                })
               }
             />
           </div>
@@ -153,10 +161,10 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
               items={TYPE_FILTER_ITEMS}
               value={filters.type ?? 'all'}
               onValueChange={(value) =>
-                setFilters((current) => ({
-                  ...current,
+                updateFilters({
+                  ...filters,
                   type: value === 'all' ? undefined : (value as SourceType),
-                }))
+                })
               }
             >
               <SelectTrigger className="w-[130px] rounded-full">
@@ -176,10 +184,10 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
               items={STATUS_FILTER_ITEMS}
               value={filters.status ?? 'all'}
               onValueChange={(value) =>
-                setFilters((current) => ({
-                  ...current,
+                updateFilters({
+                  ...filters,
                   status: value === 'all' ? undefined : (value as SourceStatus),
-                }))
+                })
               }
             >
               <SelectTrigger className="w-[130px] rounded-full">
@@ -292,11 +300,7 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
                   size="sm"
                   variant="destructive"
                   disabled={bulkDelete.isPending}
-                  onClick={() => {
-                    void bulkDelete
-                      .mutateAsync(selectedIds)
-                      .then(exitSelectionMode)
-                  }}
+                  onClick={() => setBulkDeleteOpen(true)}
                 >
                   <Trash2Icon />
                   Delete selected
@@ -439,6 +443,40 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
               }}
             >
               {deleteSource.isPending ? <Spinner /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete selected sources?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete{' '}
+              <span className="font-medium text-foreground">
+                {selectedIds.length} source{selectedIds.length === 1 ? '' : 's'}
+              </span>
+              .
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bulkDelete.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={bulkDelete.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                void bulkDelete.mutateAsync(selectedIds).then(() => {
+                  setBulkDeleteOpen(false)
+                  exitSelectionMode()
+                })
+              }}
+            >
+              {bulkDelete.isPending ? <Spinner /> : null}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
