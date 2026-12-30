@@ -20,7 +20,8 @@ app.use(
 // Better Auth reads the raw request body itself, so mount it before the body parsers.
 app.all("/api/auth/*splat", toNodeHandler(auth));
 
-app.use(bodyParser.json());
+// Pasted text and markdown sources arrive as JSON; the default limit is 100kb.
+app.use(bodyParser.json({ limit: "5mb" }));
 app.use(bodyParser.urlencoded({ extended: true }));
 
 app.get("/health", (_req, res) => {

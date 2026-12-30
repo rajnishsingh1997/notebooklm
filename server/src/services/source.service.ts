@@ -46,12 +46,31 @@ export async function listSourcesForWorkspace(
     return findSourcesByWorkspaceId(workspaceId, filters);
 }
 
+/**
+ * Saves pasted text or markdown as a TEXT or MARKDOWN source.
+ *
+ * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ *
+ * @param workspaceId - Workspace to attach the source to
+ * @param userId - Authenticated user's id
+ * @param input - Source type, title and content
+ * @returns The new source record
+ * @throws {NotFoundError} When the workspace is not found for this user
+ */
 export async function createTextOrMarkdownSource(
     workspaceId: string,
     userId: string,
     input: CreateSourceInput,
-) {
+): Promise<SourceRecord> {
     await getWorkspaceByIdForUser(workspaceId, userId);
+
+    return createSourceRecord({
+        workspaceId,
+        type: input.type,
+        title: input.title,
+        content: input.content,
+        status: "PENDING",
+    });
 }
 
 /**
