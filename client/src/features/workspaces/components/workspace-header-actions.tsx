@@ -9,8 +9,6 @@ type WorkspaceHeaderActionsProps = {
   workspace: Workspace
 }
 
-// The chat model picker from the reference lives with the chat feature; add it
-// back here once chat is built.
 export function WorkspaceHeaderActions({
   workspace,
 }: WorkspaceHeaderActionsProps) {

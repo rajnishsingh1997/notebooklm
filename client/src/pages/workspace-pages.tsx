@@ -1,5 +1,6 @@
-import { GraduationCapIcon, MessageSquareIcon } from 'lucide-react'
+import { GraduationCapIcon } from 'lucide-react'
 import { useParams } from 'react-router'
+import { WorkspaceChat } from '@/features/chat'
 import { SourceDetail, SourceLibrary } from '@/features/sources'
 import {
   WorkspacePlaceholder,
@@ -8,11 +9,13 @@ import {
 import { useWorkspaceContext } from './use-workspace-context'
 
 export function WorkspaceChatPage() {
+  const workspace = useWorkspaceContext()
+
   return (
-    <WorkspacePlaceholder
-      icon={MessageSquareIcon}
-      title="Chat is coming soon"
-      description="Ask questions grounded in this notebook's sources. For now, add and manage sources from the sidebar."
+    <WorkspaceChat
+      key={workspace.id}
+      workspaceId={workspace.id}
+      defaultModel={workspace.defaultModel}
     />
   )
 }

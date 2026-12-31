@@ -22,6 +22,12 @@ function getErrorMessage(body: ErrorBody | null) {
   return body?.error ?? 'Request failed'
 }
 
+/** Turns a non-2xx response into an ApiError with the server's message. */
+export async function toApiError(response: Response): Promise<ApiError> {
+  const body = (await response.json().catch(() => null)) as ErrorBody | null
+  return new ApiError(response.status, getErrorMessage(body), body?.details)
+}
+
 /**
  * Calls the Express server with the Better Auth session cookie and returns the
  * parsed JSON. Throws ApiError for non-2xx responses.
@@ -50,16 +56,9 @@ export async function apiFetch<T>(
     return undefined as T
   }
 
-  const body = (await response.json().catch(() => null)) as unknown
-
   if (!response.ok) {
-    const errorBody = body as ErrorBody | null
-    throw new ApiError(
-      response.status,
-      getErrorMessage(errorBody),
-      errorBody?.details,
-    )
+    throw await toApiError(response)
   }
 
-  return body as T
+  return (await response.json().catch(() => null)) as T
 }

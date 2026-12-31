@@ -60,3 +60,16 @@ export function findChunksBySourceId(sourceId: string) {
         orderBy: { index: "asc" },
     });
 }
+
+/** Loads chunks by id, with the source they came from. Order is not kept. */
+export function findChunksWithSource(workspaceId: string, chunkIds: string[]) {
+    return prisma.sourceChunk.findMany({
+        where: { id: { in: chunkIds }, source: { workspaceId } },
+        select: {
+            id: true,
+            content: true,
+            metadata: true,
+            source: { select: { id: true, title: true, type: true } },
+        },
+    });
+}

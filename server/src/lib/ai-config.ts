@@ -28,5 +28,5 @@ export const RAG_MIN_SCORE = 0.35;
 /** Enqueue a conversation summary job every N persisted messages. */
 export const CONVERSATION_SUMMARY_INTERVAL = 8;
 
-/** Max recent UI messages sent to the model when a rolling summary exists. */
+/** How many earlier messages of a conversation are sent to the model. */
 export const RECENT_MESSAGE_WINDOW = 12;
