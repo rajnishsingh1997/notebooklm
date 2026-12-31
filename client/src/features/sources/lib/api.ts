@@ -123,27 +123,26 @@ export function bulkDeleteSources(
   })
 }
 
+/** Retries failed sources: the given ones, or all of them without `sourceIds`. */
+export function reprocessSources(
+  workspaceId: string,
+  sourceIds?: string[],
+): Promise<{ reprocessed: number }> {
+  return apiFetch<{ reprocessed: number }>(
+    `${sourcesPath(workspaceId)}/reprocess`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ sourceIds }),
+    },
+  )
+}
+
 /*
- * The server has no endpoints for these yet: sources are not processed, so
- * none can fail and need reprocessing, and web search import is not built.
- * They reject with a clear message until those endpoints exist.
+ * The server has no endpoint for web search import yet, so it rejects with a
+ * clear message until that exists.
  */
 function notAvailable(feature: string): never {
   throw new ApiError(501, `${feature} is not available yet`)
-}
-
-export async function reprocessSources(
-  _workspaceId: string,
-  _sourceIds?: string[],
-): Promise<{ reprocessed: number }> {
-  return notAvailable('Reprocessing sources')
-}
-
-export async function reprocessSource(
-  _workspaceId: string,
-  _sourceId: string,
-): Promise<{ reprocessed: boolean }> {
-  return notAvailable('Reprocessing sources')
 }
 
 export async function importWebSearchSource(

@@ -49,23 +49,13 @@ type SourceMetadata = {
  * Reads extractable text from a source record.
  *
  * **Two paths:**
- * 1. **Text already in DB** — returns `source.content` (TEXT, URL scrape, YouTube transcript, etc.)
- * 2. **PDF** — downloads from Cloudinary and runs PDF text extraction
+ * 1. **PDF** — downloads the stored file and extracts it page by page. The text
+ *    saved at upload has the pages joined, so it cannot give page numbers.
+ * 2. **Everything else** — returns `source.content` (text, URL scrape, transcript)
  *
- * @throws If PDF is missing `fileUrl` or source has no content at all
- *
- *
+ * @throws If a PDF has no stored file, or the source has no content at all
  */
 async function extractSourceText(source: SourceRecord) {
-    const text = source.content?.trim();
-    if (text) {
-        return {
-            text,
-            pageCount: undefined,
-            pages: undefined,
-        };
-    }
-
     if (source.type === "PDF") {
         const metadata =
             source.metadata &&
@@ -77,19 +67,19 @@ async function extractSourceText(source: SourceRecord) {
             throw new Error("PDF source is missing fileUrl metadata");
         }
 
-        const extracted = await extractPdfFromCloudinary({
+        return extractPdfFromCloudinary({
             fileUrl: metadata.fileUrl,
             publicId: metadata.publicId,
             resourceType: metadata.resourceType ?? "image",
         });
-        return {
-            text: extracted.text,
-            pageCount: extracted.pageCount,
-            pages: extracted.pages,
-        };
     }
 
-    throw new Error(`Source ${source.id} has no extractable content`);
+    const text = source.content?.trim();
+    if (!text) {
+        throw new Error(`Source ${source.id} has no extractable content`);
+    }
+
+    return { text, pageCount: undefined, pages: undefined };
 }
 
 /**

@@ -1,10 +1,10 @@
 import { Link } from 'react-router'
 import { formatDistanceToNow } from 'date-fns'
-import { ArrowLeftIcon, ExternalLinkIcon } from 'lucide-react'
+import { ArrowLeftIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api-error'
-import { useSource } from '../hooks/use-sources'
+import { useReprocessSources, useSource } from '../hooks/use-sources'
 import { getSourceFileUrl } from '../lib/api'
 import { SOURCE_TYPE_LABELS } from '../lib/constants'
 import { sourceRoutes } from '../lib/routes'
@@ -19,6 +19,7 @@ type SourceDetailProps = {
 
 export function SourceDetail({ workspaceId, sourceId }: SourceDetailProps) {
   const { data: source, isLoading, error } = useSource(workspaceId, sourceId)
+  const reprocess = useReprocessSources(workspaceId)
 
   if (isLoading) {
     return (
@@ -137,6 +138,16 @@ export function SourceDetail({ workspaceId, sourceId }: SourceDetailProps) {
           {processingError ? (
             <p className="mt-2 text-muted-foreground">{processingError}</p>
           ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            disabled={reprocess.isPending}
+            onClick={() => reprocess.mutate([source.id])}
+          >
+            <RefreshCwIcon />
+            Try again
+          </Button>
         </div>
       ) : source.content ? (
         // The server saves the extracted text when the source is added, so

@@ -6,6 +6,7 @@ import {
     importWebsiteSchema,
     importYoutubeSchema,
     listSourcesQuerySchema,
+    reprocessSourcesSchema,
     sourceIdParamSchema,
     uploadPdfSchema,
     workspaceIdParamSchema,
@@ -19,6 +20,7 @@ import {
     importWebsiteSource,
     importYoutubeSource,
     listSourcesForWorkspace,
+    reprocessSourcesForWorkspace,
     uploadPdfSource,
 } from "../services/source.service.js";
 import { getSessionUserId } from "../lib/session.js";
@@ -91,6 +93,18 @@ export async function bulkDeleteSources(req: Request, res: Response) {
         input.sourceIds,
     );
     res.status(204).send();
+}
+
+export async function reprocessSources(req: Request, res: Response) {
+    const { workspaceId } = workspaceIdParamSchema.parse(req.params);
+    // The body is optional: without one, every failed source is retried.
+    const input = reprocessSourcesSchema.parse(req.body ?? {});
+    const result = await reprocessSourcesForWorkspace(
+        workspaceId,
+        getSessionUserId(req),
+        input,
+    );
+    res.json(result);
 }
 
 export async function importWebsite(req: Request, res: Response) {

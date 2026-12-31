@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma/client.js";
 import {
     deleteCloudinaryFiles,
     getSignedCloudinaryDownloadUrl,
@@ -8,14 +9,17 @@ import {
 import { scrapeWebsite } from "../lib/firecrawl.js";
 import { extractPdfFromBuffer } from "../lib/pdf.js";
 import { deleteSourceVectors } from "../lib/qdrant.js";
+import { enqueueSourceProcessing } from "../lib/source-events.js";
 import { fetchYoutubeTranscript } from "../lib/youtube.js";
 import {
     createSourceRecord,
     deleteSourceRecord,
     deleteSourcesByIds,
+    findFailedSources,
     findSourceByIdAndWorkspaceId,
     findSourceIdsInWorkspace,
     findSourcesByWorkspaceId,
+    resetFailedSource,
     type SourceListRecord,
     type SourceRecord,
 } from "../repository/source.repository.js";
@@ -25,9 +29,38 @@ import type {
     ImportWebsiteInput,
     ImportYoutubeInput,
     ListSourcesQuery,
+    ReprocessSourcesInput,
     UploadPdfInput,
 } from "../validator/source.validator.js";
+import { markSourceFailed } from "./source-processing.service.js";
 import { getWorkspaceByIdForUser } from "./workspace.service.js";
+
+/**
+ * Queues a saved source for background chunking and indexing.
+ *
+ * The source is already saved, so if queueing fails it is kept and marked
+ * `FAILED` instead of staying `PENDING` with no job to process it.
+ *
+ * @returns `null` when queued, or the updated `FAILED` source when not
+ */
+async function queueSourceProcessing(
+    source: Pick<SourceRecord, "id" | "workspaceId" | "metadata">,
+): Promise<SourceRecord | null> {
+    try {
+        await enqueueSourceProcessing({
+            sourceId: source.id,
+            workspaceId: source.workspaceId,
+        });
+        return null;
+    } catch (error) {
+        console.error(`Could not queue source ${source.id} for processing:`, error);
+        return markSourceFailed(
+            source.id,
+            new Error("Could not start processing this source"),
+            source.metadata,
+        );
+    }
+}
 
 /**
  * Lists a workspace's sources, newest first, after verifying the user owns it.
@@ -50,7 +83,7 @@ export async function listSourcesForWorkspace(
 /**
  * Saves pasted text or markdown as a TEXT or MARKDOWN source.
  *
- * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ * The source is saved as `PENDING` and queued for chunking and indexing.
  *
  * @param workspaceId - Workspace to attach the source to
  * @param userId - Authenticated user's id
@@ -65,19 +98,21 @@ export async function createTextOrMarkdownSource(
 ): Promise<SourceRecord> {
     await getWorkspaceByIdForUser(workspaceId, userId);
 
-    return createSourceRecord({
+    const source = await createSourceRecord({
         workspaceId,
         type: input.type,
         title: input.title,
         content: input.content,
         status: "PENDING",
     });
+
+    return (await queueSourceProcessing(source)) ?? source;
 }
 
 /**
  * Scrapes a website with Firecrawl and saves its markdown as a WEBSITE source.
  *
- * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ * The source is saved as `PENDING` and queued for chunking and indexing.
  *
  * @param workspaceId - Workspace to attach the source to
  * @param userId - Authenticated user's id
@@ -96,7 +131,7 @@ export async function importWebsiteSource(
 
     const scraped = await scrapeWebsite(input.url);
 
-    return createSourceRecord({
+    const source = await createSourceRecord({
         workspaceId,
         type: "WEBSITE",
         title: input.title || scraped.title || input.url,
@@ -107,12 +142,14 @@ export async function importWebsiteSource(
             importedFrom: scraped.sourceUrl,
         },
     });
+
+    return (await queueSourceProcessing(source)) ?? source;
 }
 
 /**
  * Fetches a YouTube video's transcript and saves it as a YOUTUBE source.
  *
- * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ * The source is saved as `PENDING` and queued for chunking and indexing.
  *
  * @param workspaceId - Workspace to attach the source to
  * @param userId - Authenticated user's id
@@ -132,7 +169,7 @@ export async function importYoutubeSource(
 
     const video = await fetchYoutubeTranscript(input.url);
 
-    return createSourceRecord({
+    const source = await createSourceRecord({
         workspaceId,
         type: "YOUTUBE",
         title: input.title || video.title || video.url,
@@ -143,6 +180,8 @@ export async function importYoutubeSource(
             videoId: video.videoId,
         },
     });
+
+    return (await queueSourceProcessing(source)) ?? source;
 }
 
 /**
@@ -151,7 +190,7 @@ export async function importYoutubeSource(
  *
  * Text is extracted before the upload, so a file that is not a readable PDF
  * (or has no text, like a scanned PDF) is rejected without being stored.
- * The source is saved as `PENDING`; chunking and indexing are not built yet.
+ * The source is saved as `PENDING` and queued for chunking and indexing.
  *
  * @param workspaceId - Workspace to attach the source to
  * @param userId - Authenticated user's id
@@ -173,8 +212,9 @@ export async function uploadPdfSource(
     const extracted = await extractPdfFromBuffer(file.buffer);
     const upload = await uploadPdfToCloudinary(file.buffer, file.originalname);
 
+    let source: SourceRecord;
     try {
-        return await createSourceRecord({
+        source = await createSourceRecord({
             workspaceId,
             type: "PDF",
             title: input.title || file.originalname.replace(/\.pdf$/i, ""),
@@ -194,6 +234,8 @@ export async function uploadPdfSource(
         await deleteCloudinaryFiles([upload]);
         throw error;
     }
+
+    return (await queueSourceProcessing(source)) ?? source;
 }
 
 /**
@@ -315,4 +357,45 @@ export async function bulkDeleteSourcesForWorkspace(
     await deleteSourcesByIds(workspaceId, uniqueIds);
     await deleteSourceVectors(uniqueIds);
     await deleteCloudinaryFiles(storedFilesOf(found));
+}
+
+/**
+ * Processes failed sources again. Sources that are not `FAILED`, or not in this
+ * workspace, are skipped.
+ *
+ * @param workspaceId - Workspace containing the sources
+ * @param userId - Authenticated user's id
+ * @param input - Optional `sourceIds`; without them, every failed source is retried
+ * @returns How many sources were queued
+ * @throws {NotFoundError} When the workspace is not found for this user
+ * @throws {AppError} 503 when any source could not be queued; it stays `FAILED`
+ */
+export async function reprocessSourcesForWorkspace(
+    workspaceId: string,
+    userId: string,
+    input: ReprocessSourcesInput,
+): Promise<{ reprocessed: number }> {
+    await getWorkspaceByIdForUser(workspaceId, userId);
+
+    const failed = await findFailedSources(workspaceId, input.sourceIds);
+
+    const results = await Promise.all(
+        failed.map(async (source) => {
+            const { processingError: _, ...metadata } = (source.metadata ??
+                {}) as Prisma.JsonObject;
+
+            if (!(await resetFailedSource(source.id, metadata))) {
+                return "skipped";
+            }
+            return (await queueSourceProcessing({ ...source, metadata }))
+                ? "not queued"
+                : "queued";
+        }),
+    );
+
+    if (results.includes("not queued")) {
+        throw new AppError(503, "Could not start processing. Try again in a moment");
+    }
+
+    return { reprocessed: results.filter((result) => result === "queued").length };
 }

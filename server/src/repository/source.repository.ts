@@ -143,6 +143,35 @@ export function createSourceRecord(data: CreateSourceData) {
     });
 }
 
+/** Returns a workspace's `FAILED` sources, or only those in `sourceIds` if given. */
+export function findFailedSources(workspaceId: string, sourceIds?: string[]) {
+    return prisma.source.findMany({
+        where: {
+            workspaceId,
+            status: "FAILED",
+            ...(sourceIds && { id: { in: sourceIds } }),
+        },
+        select: { id: true, workspaceId: true, metadata: true },
+    });
+}
+
+/**
+ * Sets a source back to `PENDING`, but only if it is still `FAILED`, so two
+ * requests at the same time cannot both restart it.
+ *
+ * @returns Whether this call was the one that reset it
+ */
+export async function resetFailedSource(
+    sourceId: string,
+    metadata: Prisma.InputJsonValue,
+): Promise<boolean> {
+    const { count } = await prisma.source.updateMany({
+        where: { id: sourceId, status: "FAILED" },
+        data: { status: "PENDING", metadata },
+    });
+    return count > 0;
+}
+
 /** Updates only the given fields and returns the updated source. */
 export function updateSourceRecord(sourceId: string, data: UpdateSourceData) {
     return prisma.source.update({

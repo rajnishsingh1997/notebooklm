@@ -255,7 +255,7 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
                     <DropdownMenuItem
                       disabled={reprocessFailed.isPending}
                       onClick={() =>
-                        void reprocessFailed.mutateAsync(undefined)
+                        reprocessFailed.mutate(undefined)
                       }
                     >
                       <RefreshCwIcon />
@@ -365,7 +365,7 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
                 onDelete={setDeletingSource}
                 onReprocess={
                   source.status === 'FAILED'
-                    ? (target) => void reprocessFailed.mutateAsync([target.id])
+                    ? (target) => reprocessFailed.mutate([target.id])
                     : undefined
                 }
                 className={selectionMode ? 'pl-10' : undefined}
