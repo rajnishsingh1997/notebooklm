@@ -34,6 +34,13 @@ export type CreateSourceData = {
     metadata?: Prisma.InputJsonValue;
 };
 
+export type UpdateSourceData = {
+    status?: SourceRecord["status"];
+    content?: string;
+    /** Replaces the whole column, so include the existing fields to keep them. */
+    metadata?: Prisma.InputJsonValue;
+};
+
 /**
  * Fields returned when listing sources. `content` is left out on purpose:
  * it can be very large and the list view does not need it.
@@ -89,6 +96,17 @@ export function findSourceByIdAndWorkspaceId(
 }
 
 /**
+ * Finds a source in any workspace, for background processing. It does not check
+ * who owns the source, so use `findSourceByIdAndWorkspaceId` for user requests.
+ */
+export function findSourceById(sourceId: string) {
+    return prisma.source.findUnique({
+        where: { id: sourceId },
+        select: sourceSelect,
+    });
+}
+
+/**
  * Returns the sources from `sourceIds` that exist in this workspace, with
  * their `metadata` so any stored files can be cleaned up after a delete.
  */
@@ -121,6 +139,15 @@ export function createSourceRecord(data: CreateSourceData) {
             status: data.status ?? "PENDING",
             metadata: data.metadata,
         },
+        select: sourceSelect,
+    });
+}
+
+/** Updates only the given fields and returns the updated source. */
+export function updateSourceRecord(sourceId: string, data: UpdateSourceData) {
+    return prisma.source.update({
+        where: { id: sourceId },
+        data,
         select: sourceSelect,
     });
 }
