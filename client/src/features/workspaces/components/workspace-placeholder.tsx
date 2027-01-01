@@ -8,8 +8,8 @@ import {
 
 type WorkspacePlaceholderProps = {
   icon: LucideIcon
-  title: string
-  description: string
+  title?: string
+  description?: string
 }
 
 /** Stand-in for workspace sections that are not built yet (Chat, Learn). */
@@ -25,8 +25,10 @@ export function WorkspacePlaceholder({
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-2xl bg-muted">
             <Icon className="size-5 text-muted-foreground" />
           </div>
-          <EmptyTitle>{title}</EmptyTitle>
-          <EmptyDescription>{description}</EmptyDescription>
+          {title ? <EmptyTitle>{title}</EmptyTitle> : null}
+          {description ? (
+            <EmptyDescription>{description}</EmptyDescription>
+          ) : null}
         </EmptyHeader>
       </Empty>
     </div>

@@ -21,13 +21,7 @@ export function WorkspaceChatPage() {
 }
 
 export function WorkspaceLearnPage() {
-  return (
-    <WorkspacePlaceholder
-      icon={GraduationCapIcon}
-      title="Learn is coming soon"
-      description="Flashcards, quizzes, mind maps and summaries generated from your sources."
-    />
-  )
+  return <WorkspacePlaceholder icon={GraduationCapIcon} />
 }
 
 export function WorkspaceSourcesPage() {
